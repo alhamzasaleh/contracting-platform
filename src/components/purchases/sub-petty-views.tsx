@@ -1824,7 +1824,7 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
   const t = useTranslations("petty");
   const { fmt } = useFormatter();
   const [newAccount, setNewAccount] = React.useState(false);
-  const [entry, setEntry] = React.useState<{ account: string; kind: "topup" | "expense" | "return" } | null>(null);
+  const [entry, setEntry] = React.useState<{ account: string; kind: "topup" | "expense" | "return"; initialAmount?: number } | null>(null);
   const project = new Map(data.projects.map((p) => [p.id, p]));
   const [today0] = React.useState(today);
   const visible = data.accounts.filter((a) => data.canFinance || data.canManage || a.holder_id === data.userId);
@@ -1843,7 +1843,8 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
           const balance = pettyBalance(own);
           const mine = a.holder_id === data.userId;
           return (
-            <section key={a.id} className="grid gap-3 rounded-3xl border border-border bg-surface p-5">
+            // «#acc-<id>»: the home page's custody list opens the person's own card (Sara)
+            <section key={a.id} id={`acc-${a.id}`} className="grid scroll-mt-24 gap-3 rounded-3xl border border-border bg-surface p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-[16px] font-bold">{a.name}</p>
@@ -1851,13 +1852,20 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
                 </div>
                 <div className="text-end">
                   <p className="text-[12px] text-muted-foreground">{t("balance")}</p>
-                  <p className={cn("font-latin text-[22px] font-extrabold tabular-nums", balance < 0 && "text-danger")}>{fmt.money(balance)}</p>
+                  {/* owed to him: said in words, as on the home page (Sara) */}
+                  <p className="font-latin text-[22px] font-extrabold tabular-nums">{balance < 0 ? t("owedTo", { amount: fmt.money(-balance) }) : fmt.money(balance)}</p>
                 </div>
               </div>
-              {balance < 0 && <p className="text-[12px] text-danger">{t("negative")}</p>}
+              {balance < 0 && <p className="text-[12px] text-danger" data-testid="petty-negative">{t("negative", { amount: fmt.money(-balance) })}</p>}
               <div className="flex flex-wrap gap-2">
+                {/* the next step for a holder we owe: reimburse him, the amount ready (Sara) */}
+                {balance < 0 && data.canFinance && a.is_active && (
+                  <Button onClick={() => setEntry({ account: a.id, kind: "topup", initialAmount: Math.round(-balance * 100) / 100 })} data-testid="petty-refund">
+                    <Wallet /> {t("refund", { amount: fmt.money(-balance) })}
+                  </Button>
+                )}
                 {(mine || data.canManage) && a.is_active && (
-                  <Button onClick={() => setEntry({ account: a.id, kind: "expense" })}>
+                  <Button variant={balance < 0 && data.canFinance ? "secondary" : "primary"} onClick={() => setEntry({ account: a.id, kind: "expense" })}>
                     <Camera /> {t("addExpense")}
                   </Button>
                 )}
@@ -1940,7 +1948,7 @@ function BoxAfter({ now, amount, kind }: { now: number; amount: number; kind: "t
   return (
     <>
       <p className="text-[13px] text-muted-foreground" data-testid="petty-box-after">
-        {t(kind === "topup" ? "boxNowAfter" : "boxNowAfterReturn", { now: fmt.money(now), after: fmt.money(after) })}
+        {t(kind === "topup" ? "boxNowAfter" : "boxNowAfterReturn", { now: fmt.money(now), after: after < 0 ? `\u2212\u00a0${fmt.money(-after)}` : fmt.money(after) })}
       </p>
       {after < -0.005 && (
         <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="petty-box-negative">
@@ -1951,13 +1959,17 @@ function BoxAfter({ now, amount, kind }: { now: number; amount: number; kind: "t
   );
 }
 
-function EntryDialog({ account, kind, today, data, onClose, actions }: { account: string; kind: "topup" | "expense" | "return"; today: string; data: PettyCashData; onClose: () => void; actions?: PettyActions }) {
+function EntryDialog({ account, kind, initialAmount, today, data, onClose, actions }: { account: string; kind: "topup" | "expense" | "return"; initialAmount?: number; today: string; data: PettyCashData; onClose: () => void; actions?: PettyActions }) {
   const sep = useListSep();
   const t = useTranslations("petty");
   const { run, pending, errorText } = useActionRunner();
   const [date, setDate] = React.useState(today);
-  const [amount, setAmount] = React.useState("");
+  const [amount, setAmount] = React.useState(initialAmount ? String(initialAmount) : "");
   const [description, setDescription] = React.useState("");
+  const { fmt } = useFormatter();
+  // what the holder has in hand (a return above it is warned, never refused — Sara)
+  const holderBalance = pettyBalance(data.entries.filter((e) => e.account_id === account));
+  const holderName = data.accounts.find((x) => x.id === account)?.holder.split(" · ")[0] ?? "";
   const [supplier, setSupplier] = React.useState("");
   const [contract, setContract] = React.useState(data.projects[0]?.id ?? "");
   const [path, setPath] = React.useState<string | null>(null);
@@ -2041,10 +2053,15 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
         <Field id="pe-d" label={t("date")}>
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="pe-a" label={t("amount")}>
+        <Field id="pe-a" label={t("amount")} hint={kind === "return" ? t("holderHas", { name: holderName, amount: fmt.money(holderBalance) }) : undefined}>
           <NumberInput value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
       </div>
+      {kind === "return" && num(amount) > holderBalance + 0.005 && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="petty-return-over">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("returnOver")}
+        </p>
+      )}
       {kind === "expense" && (
         <>
           <Field id="pe-p" label={t("project")} hint={t("projectHint")}>

@@ -271,7 +271,7 @@ export function CustodyTile({ custody, base }: { custody: NonNullable<OwnerFinan
             <li key={h.id} className="flex justify-between gap-2">
               <span className="min-w-0">
                 {href ? (
-                  <Link href={href} className="hover:text-primary hover:underline">
+                  <Link href={`${href}#acc-${encodeURIComponent(h.id)}`} className="hover:text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                     <bdi>{h.name}</bdi>
                   </Link>
                 ) : (
@@ -417,7 +417,7 @@ function CashDialog({ f, onClose, save }: { f: OwnerFinance; onClose: () => void
         </Field>
       </div>
       <div className="field-row grid gap-3 sm:grid-cols-2">
-        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? `${t("computedNow", { amount: fmt.money(f.cash.box.now) })} ${t("boxHint")}` : t("boxHint")} optional={t("optional")}>
+        <Field id="cash-x" label={t("boxBalance")} hint={f.cash.box ? t("computedNow", { amount: fmt.money(f.cash.box.now) }) : undefined} optional={t("optional")}>
           <NumberInput
             value={box}
             onChange={(e) => {

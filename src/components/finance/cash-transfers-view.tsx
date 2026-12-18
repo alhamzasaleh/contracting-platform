@@ -260,7 +260,7 @@ function RecordDialog({ data, base, onClose, record }: { data: CashTransfersData
       {direction === "to_cash" && (
         <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-custody-note">
           {data.pettyHref
-            ? t.rich("custodyNote", { a: (c) => <Link href={`${base}${data.pettyHref}`} className="font-semibold text-primary underline underline-offset-2">{c}</Link> })
+            ? t.rich("custodyNote", { a: (c) => <Link href={`${base}${data.pettyHref}`} target="_blank" rel="noopener" className="font-semibold text-primary underline underline-offset-2">{c}</Link> })
             : t("custodyNotePlain")}
         </p>
       )}

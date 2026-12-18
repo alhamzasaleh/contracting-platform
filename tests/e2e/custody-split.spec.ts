@@ -46,3 +46,25 @@ test("a top-up asks where the cash comes from: the box by default, what is left 
   // the earlier top-up says where it came from
   await expect(page.getByText(/تعبئة · من البنك/).first()).toBeVisible();
 });
+
+test("Sara: the one we owe is reimbursed from his own card, the amount ready; a return above what he holds is warned", async ({ page }) => {
+  await page.goto("/dev/preview");
+  const tile = page.getByTestId("cash-custody");
+  await tile.getByTestId("custody-toggle").click();
+  await expect(tile.getByRole("link", { name: "سعد الحربي" })).toHaveAttribute("href", "/dev/preview/purchases/petty-cash#acc-a2");
+  await page.goto("/dev/preview/purchases/petty-cash#acc-a2");
+  const card = page.locator("#acc-a2");
+  await expect(card).toContainText("له");
+  await expect(card.getByTestId("petty-negative")).toContainText("صرف من جيبه، يحتاج تعويض");
+  await card.getByTestId("petty-refund").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("المبلغ")).toHaveValue("200");
+  await page.keyboard.press("Escape");
+  // a return of 2,500 from Ahmed, who holds 675
+  await page.locator("#acc-a1").getByRole("button", { name: "استرجاع نقد" }).click();
+  await expect(dialog).toContainText(/عند أحمد سالم/);
+  await dialog.getByLabel("المبلغ").fill("2500");
+  await expect(dialog.getByTestId("petty-return-over")).toBeVisible();
+  await dialog.getByLabel("المبلغ").fill("300");
+  await expect(dialog.getByTestId("petty-return-over")).toHaveCount(0);
+});

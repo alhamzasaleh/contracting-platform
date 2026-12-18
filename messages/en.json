@@ -3853,7 +3853,7 @@
     "emptyBody": "Finance opens an account per supervisor; the supervisor logs spending by photographing the receipt.",
     "holder": "Holder: {name}",
     "balance": "Balance",
-    "negative": "Negative balance — the holder paid out of pocket and needs reimbursing.",
+    "negative": "Spent from their own pocket, needs reimbursing {amount}",
     "addExpense": "Expense with receipt",
     "topup": "Top up",
     "return": "Cash returned",
@@ -3892,7 +3892,11 @@
     "side_return_bank": "To the bank",
     "boxNowAfter": "In the cash box now {now} · after the top-up {after}",
     "boxNowAfterReturn": "In the cash box now {now} · after the return {after}",
-    "boxNegative": "The cash box goes negative after it. Withdraw to it from the bank first, or top up from the bank."
+    "boxNegative": "The cash box goes negative after it. Withdraw to it from the bank first, or top up from the bank.",
+    "owedTo": "Owed to them {amount}",
+    "refund": "Reimburse {amount}",
+    "holderHas": "{name} holds {amount}",
+    "returnOver": "The amount is more than they hold. Check it before saving."
   },
   "finance": {
     "weekday": "{day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
@@ -3914,7 +3918,6 @@
     "hideMoves": "Hide movements",
     "moreMoves": "and {n} older movements",
     "boxBalance": "Cash box balance (office cash, without custody)",
-    "boxHint": "Count the office cash box only, without staff custody.",
     "endOfDay": "The balance at the end of that day. Everything recorded after it is added or taken off by itself.",
     "move_receipt": "Receipt {number}",
     "move_purchase": "Purchase invoice {number}",
@@ -4100,7 +4103,7 @@
     "custodyShow": "Show staff ({n})",
     "custodyOwedOne": "We owe <b>{name}</b> {amount}, spent from their own pocket",
     "custodyHide": "Hide",
-    "custodyHas": "Owed {amount}",
+    "custodyHas": "Owed to them {amount}",
     "custodyPage": "Petty-cash page",
     "boxSplit": "− {amount} staff custody separated from it"
   },
