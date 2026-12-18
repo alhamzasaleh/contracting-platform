@@ -329,7 +329,13 @@ export async function loadSubcontractors(session: SessionContext): Promise<Subco
 
 export type PettyCashData = {
   accounts: { id: string; name: string; holder_id: string; holder: string; is_active: boolean }[];
-  entries: { id: string; account_id: string; kind: "topup" | "expense" | "return"; entry_date: string; amount: number; contract_id: string | null; description: string; supplier_name: string | null; has_receipt: boolean; ai_extracted: boolean; /** where a top-up came from / a return went (cash sheet piece 2) */ cash_side: "bank" | "cash" | null }[];
+  entries: { id: string; account_id: string; kind: "topup" | "expense" | "return"; entry_date: string; amount: number; contract_id: string | null; description: string; supplier_name: string | null; has_receipt: boolean; ai_extracted: boolean; /** where a top-up came from / a return went (cash sheet piece 2) */ cash_side: "bank" | "cash" | null; /** CU voucher (piece 3) */ number: string | null; balance_before: number | null }[];
+  /** cancelled custody vouchers (struck, with their reason) */
+  voids: { id: string; account_id: string; kind: "topup" | "return"; entry_date: string; amount: number; number: string; reason: string; cancelled_at: string }[];
+  /** the bank / box balances' written days (finance.view): a voucher on or before one is inside it */
+  written: { bank: string | null; box: string | null };
+  /** the owner cancels a custody voucher */
+  canCancel: boolean;
   /** the box now (finance.manage; null while its balance was never written): top-ups / returns default to the box
    *  once it is written, else the bank; the dialog says what is left in it */
   boxNow: number | null;
@@ -348,9 +354,9 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
   const supabase = await createClient();
   const orgId = session.organization.id;
   const membershipsP = once(supabase.from("memberships").select("user_id, status").eq("organization_id", orgId));
-  const [{ data: accounts }, { data: entries }, { data: memberships }, projectList, name, boxNow, custody] = await Promise.all([
+  const [{ data: accounts }, { data: entries }, { data: memberships }, projectList, name, boxNow, custody, { data: voids }, written] = await Promise.all([
     supabase.from("petty_cash_accounts").select("id, name, holder_id, is_active").eq("organization_id", orgId).order("name"),
-    supabase.from("petty_cash_entries").select("id, account_id, kind, entry_date, amount, contract_id, description, supplier_name, attachment_path, ai_extracted, cash_side").eq("organization_id", orgId).order("entry_date", { ascending: false }).limit(2000),
+    supabase.from("petty_cash_entries").select("id, account_id, kind, entry_date, amount, contract_id, description, supplier_name, attachment_path, ai_extracted, cash_side, number, balance_before").eq("organization_id", orgId).order("entry_date", { ascending: false }).limit(2000),
     membershipsP,
     projects(supabase, orgId, can(session, "quotes.view") || can(session, "projects.view")),
     // every member's name (a suspended holder keeps his); linked employees: «name · job» (purchases.view) — no hr data
@@ -359,12 +365,19 @@ export async function loadPettyCash(session: SessionContext): Promise<PettyCashD
       ? loadBoxNow(supabase, orgId)
       : Promise.resolve(null),
     can(session, "finance.view") ? loadCustody(supabase, orgId) : Promise.resolve(null),
+    supabase.from("petty_cash_entries_void").select("id, account_id, kind, entry_date, amount, number, reason, cancelled_at").eq("organization_id", orgId).order("cancelled_at", { ascending: false }).limit(500),
+    can(session, "finance.view")
+      ? supabase.from("finance_settings").select("cash_balance_on, box_balance_on").eq("organization_id", orgId).maybeSingle().then(({ data }) => ({ bank: data?.cash_balance_on ?? null, box: data?.box_balance_on ?? null }))
+      : Promise.resolve({ bank: null, box: null }),
   ]);
   // a new account goes to an active member only
   const ids = (memberships ?? []).filter((m) => m.status === "active").map((m) => m.user_id);
   return {
     accounts: (accounts ?? []).map((a) => ({ ...a, holder: name.get(a.holder_id) ?? "—" })),
-    entries: (entries ?? []).map(({ attachment_path, ...e }) => ({ ...e, amount: n(e.amount), has_receipt: !!attachment_path })),
+    entries: (entries ?? []).map(({ attachment_path, ...e }) => ({ ...e, amount: n(e.amount), balance_before: e.balance_before == null ? null : n(e.balance_before), has_receipt: !!attachment_path })),
+    voids: (voids ?? []).map((v) => ({ ...v, amount: n(v.amount) })),
+    written,
+    canCancel: session.role === "owner",
     members: ids.map((id) => ({ id, name: name.get(id) ?? "—" })),
     projects: projectList,
     userId: session.userId,
@@ -584,3 +597,32 @@ export const agreementVat = (
   g: { price_includes_vat?: boolean | null },
   rate: number,
 ): AgreementVat => ({ rate, inclusive: !!g.price_includes_vat, since: sub?.vat_number ? (sub.vat_since ?? null) : null });
+
+/** One custody voucher (CU-, cash sheet piece 3) for its print page: RLS decides who reads it (finance, purchases with
+ *  costs, or the holder himself); a cancelled one from its own table. Null when not seen. */
+export async function loadCustodyVoucher(session: SessionContext, number: string): Promise<import("@/components/finance/custody-voucher").CustodyVoucherDoc | null> {
+  if (!/^CU-\d{4}-\d{3,6}$/.test(number)) return null;
+  const supabase = await createClient();
+  const orgId = session.organization.id;
+  const cols = "account_id, kind, entry_date, amount, description, cash_side, balance_before, number";
+  const [{ data: live, error: e1 }, { data: dead, error: e2 }] = await Promise.all([
+    supabase.from("petty_cash_entries").select(cols).eq("organization_id", orgId).eq("number", number).maybeSingle(),
+    supabase.from("petty_cash_entries_void").select(`${cols}, reason, cancelled_at`).eq("organization_id", orgId).eq("number", number).maybeSingle(),
+  ]);
+  if (e1 || e2) throw new Error("custody voucher failed");
+  const row = live ?? dead;
+  if (!row || row.kind === "expense" || !row.number) return null;
+  const { data: acc } = await supabase.from("petty_cash_accounts").select("holder_id, name").eq("id", row.account_id).maybeSingle();
+  const names = await loadStaffNames(supabase, orgId, [acc?.holder_id]);
+  return {
+    number: row.number,
+    kind: row.kind,
+    entry_date: row.entry_date,
+    amount: n(row.amount),
+    description: row.description,
+    cash_side: row.cash_side,
+    balance_before: row.balance_before == null ? null : n(row.balance_before),
+    holder: (acc?.holder_id && names.get(acc.holder_id)) || acc?.name || "—",
+    cancelled: dead ? { on: riyadhDay(dead.cancelled_at), reason: dead.reason } : null,
+  };
+}

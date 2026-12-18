@@ -23,3 +23,12 @@ describe("pettyEntryPlan", () => {
     expect(pettyEntryPlan({ kind: "expense", cash_side: null }, "cash", s, 20)).toEqual({ blocked: "unsupported" });
   });
 });
+
+describe("the custody voucher's number leads its journal (cash sheet piece 3, criterion 20)", () => {
+  it("«CU-2026-001 · [PETTY-<id>] — تعبئة عهدة: أحمد»; the tag stays (a retry finds it)", async () => {
+    const { pettyTransferBody, pettyTag } = await import("@/lib/qoyod/payloads");
+    const b = pettyTransferBody({ entryId: "e1", kind: "topup", date: "2026-12-16", amount: 2000, holder: "أحمد", bankAccountId: 1, cashAccountId: 2, number: "CU-2026-001" });
+    expect(b.journal_entry.description).toBe(`CU-2026-001 · ${pettyTag("e1")} — تعبئة عهدة: أحمد`);
+    expect(pettyTransferBody({ entryId: "e1", kind: "topup", date: "2026-12-16", amount: 1, holder: "أ", bankAccountId: 1, cashAccountId: 2 }).journal_entry.description.startsWith(pettyTag("e1"))).toBe(true);
+  });
+});

@@ -457,7 +457,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
         if (!id) throw new QoyodError(500, "no id returned");
         return id;
       }
-      const { data: e } = await ctx.admin.from("petty_cash_entries").select("id, kind, entry_date, amount, account_id, cash_side").eq("id", job.entity_id).single();
+      const { data: e } = await ctx.admin.from("petty_cash_entries").select("id, kind, entry_date, amount, account_id, cash_side, number").eq("id", job.entity_id).single();
       const entry = need(e, "petty_cash");
       // an expense is no transfer; a move between the box and a custody (cash sheet piece 2) posts nothing — the job
       // stays so the petty-cash reconciliation counts it as before; routed "bank" when queued (no cash account
@@ -473,7 +473,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
       const tag = pettyTag(entry.id);
       const hit = await journalEntry(ctx, tag);
       if (hit) return hit;
-      const body = pettyTransferBody({ entryId: entry.id, kind: entry.kind as "topup" | "return", date: entry.entry_date, amount: Number(job.amount ?? entry.amount), holder: acc?.name ?? "", bankAccountId, cashAccountId });
+      const body = pettyTransferBody({ entryId: entry.id, kind: entry.kind as "topup" | "return", date: entry.entry_date, amount: Number(job.amount ?? entry.amount), holder: acc?.name ?? "", bankAccountId, cashAccountId, number: entry.number });
       const created = await qoyod<{ id?: number; journal_entry?: { id?: number } }>(ctx.key, "POST", "/journal_entries", body);
       const id = Number(created.id ?? created.journal_entry?.id);
       if (!id) throw new QoyodError(500, "no id returned");

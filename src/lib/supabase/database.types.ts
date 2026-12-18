@@ -915,6 +915,19 @@ export type PettyEntryRow = OrgRow & {
   ai_extracted: boolean;
   /** where a top-up's cash came from / a return's went to (cash sheet piece 2); null for an expense */
   cash_side: "bank" | "cash" | null;
+  /** CU- voucher number of a top-up / return (cash sheet piece 3; database only), null for an expense */
+  number: string | null;
+  /** the holder's balance before the voucher, frozen when recorded (database only) */
+  balance_before: number | null;
+  /** the dialog's key: sending it again finds the voucher made */
+  client_key: string | null;
+};
+
+/** a cancelled custody voucher (written only by cancel_custody_voucher) */
+export type PettyEntryVoidRow = {
+  id: string; organization_id: string; account_id: string; kind: "topup" | "return"; entry_date: string; amount: number; description: string;
+  cash_side: "bank" | "cash" | null; number: string; balance_before: number | null; client_key: string | null; created_at: string; created_by: string | null;
+  cancelled_at: string; cancelled_by: string | null; reason: string;
 };
 
 export type FinanceSettingsRow = { organization_id: string; cash_balance: number; cash_balance_on: string; box_balance: number | null; box_balance_on: string | null; /** the box figure was written before the custody split (cash sheet piece 2; database only — cleared when the box is written again) */ box_has_custody: boolean; payday: number; /** subcontractors' weekday, 0 = Sunday (piece 4d) */ sub_payday: number; created_at: string; created_by: string | null; updated_at: string };
@@ -1168,6 +1181,7 @@ export type Database = {
       subcontractor_portal_links: Table<{ id: string; organization_id: string; subcontractor_id: string; token_hash: string; expires_at: string; revoked_at: string | null; created_at: string; created_by: string | null }>;
       petty_cash_accounts: Table<PettyAccountRow>;
       petty_cash_entries: Table<PettyEntryRow>;
+      petty_cash_entries_void: Table<PettyEntryVoidRow>;
       finance_settings: Table<FinanceSettingsRow>;
       employee_advances: Table<EmployeeAdvanceRow>;
       payroll_runs: Table<PayrollRunRow>;
@@ -1324,6 +1338,7 @@ export type Database = {
       cancel_owner_movement: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       record_cash_transfer: { Args: { p_org: string; p_direction: string; p_amount: number; p_day: string; p_reason: string; p_reference?: string | null; p_key?: string | null }; Returns: string };
       cancel_cash_transfer: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      cancel_custody_voucher: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       run_owner_reminders: { Args: Record<string, never>; Returns: number };
       remove_sub_credit_note: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       sub_credits_expected: { Args: { p_org: string }; Returns: { agreement_id: string; subcontractor_id: string; vat: number; net: number; payment_id: string; invoice_number: string; invoice_date: string }[] };

@@ -264,13 +264,13 @@ export const payrollTag = (month: string) => `[PAYROLL-${month}]`;
  * bank credit), a return moves it back. Journal entries have no reference: the entry's tag in
  * the description is how a retry finds it again.
  */
-export function pettyTransferBody(j: { entryId: string; kind: "topup" | "return"; date: string; amount: number; holder: string; bankAccountId: number; cashAccountId: number }) {
+export function pettyTransferBody(j: { entryId: string; kind: "topup" | "return"; date: string; amount: number; holder: string; bankAccountId: number; cashAccountId: number; /** its CU voucher (cash sheet piece 3) leads the description */ number?: string | null }) {
   const amount = r2(j.amount);
   const [debit, credit] = j.kind === "topup" ? [j.cashAccountId, j.bankAccountId] : [j.bankAccountId, j.cashAccountId];
   const what = j.kind === "topup" ? "تعبئة عهدة" : "استرجاع عهدة";
   return {
     journal_entry: {
-      description: `${pettyTag(j.entryId)} — ${what}: ${j.holder}`.slice(0, 250),
+      description: `${j.number ? `${j.number} · ` : ""}${pettyTag(j.entryId)} — ${what}: ${j.holder}`.slice(0, 250),
       date: j.date,
       debit_amounts: [{ account_id: debit, amount, comment: what }],
       credit_amounts: [{ account_id: credit, amount, comment: what }],

@@ -1255,7 +1255,9 @@
     "subOrderGone": "This work is no longer offered to you.",
     "subInvoiceFileNotAttached": "The voucher is saved but the invoice file was not attached. Press «Save» again or attach it from the voucher line.",
     "supplyPhotoRequired": "Add at least one photo of the items on site before sending the delivery to the client",
-    "supplyInstallLine": "A line looks like installation, but the quote is supply only. Remove or change it, then issue the quote."
+    "supplyInstallLine": "A line looks like installation, but the quote is supply only. Remove or change it, then issue the quote.",
+    "custodyCancelled": "This voucher was cancelled. Open the window again and record it as a new voucher.",
+    "custodySentQoyod": "The voucher reached Qoyod; reversing it there needs the accountant. It can't be cancelled here."
   },
   "engine": {
     "emptyTitle": "Start the pricing catalogue",
@@ -3899,7 +3901,19 @@
     "returnOver": "The amount is more than they hold. Check it before saving.",
     "dialog_refund": "Reimburse {name}",
     "kind_refund": "Reimbursing money spent from own pocket",
-    "holderOwed": "Owed to them {amount}; nothing to return"
+    "holderOwed": "Owed to them {amount}; nothing to return",
+    "voucherMenu": "Voucher options",
+    "cancelVoucher": "Cancel voucher",
+    "cancelTitle": "Cancel {number}",
+    "cancelBody": "The voucher leaves the custody; its number stays cancelled. Write the reason.",
+    "cancelReason": "Reason",
+    "cancelAfter": "{name}'s custody after cancelling: {amount}",
+    "cancelAfterOwed": "After cancelling we owe {name} {amount}",
+    "cancelCovered_bank": "The bank balance written on {day} includes this voucher and won't change.",
+    "cancelCovered_box": "The cash box balance written on {day} includes this voucher and won't change.",
+    "cancelConfirm": "Cancel voucher",
+    "cancelledLine": "Cancelled · {reason}",
+    "printVoucher": "Print"
   },
   "finance": {
     "weekday": "{day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
@@ -6488,5 +6502,32 @@
     "cashier": "Cashier",
     "approver": "Approved by",
     "signature": "Signature"
+  },
+  "custodyVoucher": {
+    "title_topup": "Custody payment voucher",
+    "title_return": "Custody return voucher",
+    "cancelled": "Cancelled on {date}: {reason}",
+    "holder": "Custody holder",
+    "amount": "Amount",
+    "from": "From",
+    "to": "To",
+    "bank": "Bank",
+    "box": "Cash box",
+    "statement": "Description",
+    "before": "Custody before",
+    "after": "after",
+    "owed": "owed to them {amount}",
+    "reimbursedAll": "The whole amount reimburses what they spent from their own pocket.",
+    "reimbursedPart": "Of it, {part} reimburses what they spent from their own pocket and {rest} is cash custody.",
+    "pledge_topup": "I, {name}, received from {org} the amount of {amount} ({words}) as cash custody, and undertake to spend it on the company's work and settle it with invoices or return what remains.",
+    "pledge_return_box": "I, {name}, handed over {amount} ({words}) of my custody to the company's cash box.",
+    "pledge_return_bank": "I, {name}, handed over {amount} ({words}) of my custody to the company's bank account.",
+    "receiver": "Received by: custody holder",
+    "giver": "Handed over by: custody holder",
+    "companyGave": "For the company (paid)",
+    "companyGot": "For the company (received)",
+    "approver": "Approved by",
+    "signature": "Signature",
+    "voidNotValid": "Cancelled voucher, not valid"
   }
 }

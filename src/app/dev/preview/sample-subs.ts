@@ -162,6 +162,10 @@ export const SAMPLE_PETTY: PettyCashData = {
   // the box now = the home page's (1,850)
   boxNow: 1850,
   balances: null,
+  // a top-up the owner cancelled (cash sheet piece 3): struck on Saad's card with its reason
+  voids: [{ id: "v1", account_id: "a2", kind: "topup", entry_date: "2026-11-22", amount: 300, number: "CU-2026-003", reason: "انسجّلت مرتين", cancelled_at: "2026-11-23T08:00:00Z" }],
+  written: { bank: "2026-11-15", box: "2026-11-15" },
+  canCancel: true,
   userId: "u1",
   canFinance: true,
   canManage: true,
@@ -174,11 +178,11 @@ export const SAMPLE_PETTY: PettyCashData = {
   ],
   entries: [
     // Saad: 500 from the box, 700 spent → we owe him 200 (the home page's line)
-    { id: "e5", account_id: "a2", kind: "expense", entry_date: "2026-11-23", amount: 700, contract_id: "k0", description: "دهان ومستلزمات عاجلة", supplier_name: "محل العمران", has_receipt: true, ai_extracted: false, cash_side: null },
-    { id: "e4", account_id: "a2", kind: "topup", entry_date: "2026-11-23", amount: 500, contract_id: null, description: "تعبئة", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "cash" },
-    { id: "e3", account_id: "a1", kind: "expense", entry_date: "2026-11-22", amount: 85, contract_id: "k0", description: "شريط لاصق ونايلون حماية", supplier_name: "محل العمران", has_receipt: true, ai_extracted: true, cash_side: null },
-    { id: "e2", account_id: "a1", kind: "expense", entry_date: "2026-11-21", amount: 240, contract_id: "k0", description: "نقل ألواح بالونيت", supplier_name: null, has_receipt: true, ai_extracted: false, cash_side: null },
-    { id: "e1", account_id: "a1", kind: "topup", entry_date: "2026-11-20", amount: 1000, contract_id: null, description: "تعبئة أسبوعية", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "bank" },
+    { id: "e5", account_id: "a2", kind: "expense", entry_date: "2026-11-23", amount: 700, contract_id: "k0", description: "دهان ومستلزمات عاجلة", supplier_name: "محل العمران", has_receipt: true, ai_extracted: false, cash_side: null, number: null, balance_before: null },
+    { id: "e4", account_id: "a2", kind: "topup", entry_date: "2026-11-23", amount: 500, contract_id: null, description: "تعبئة", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "cash", number: "CU-2026-002", balance_before: 0 },
+    { id: "e3", account_id: "a1", kind: "expense", entry_date: "2026-11-22", amount: 85, contract_id: "k0", description: "شريط لاصق ونايلون حماية", supplier_name: "محل العمران", has_receipt: true, ai_extracted: true, cash_side: null, number: null, balance_before: null },
+    { id: "e2", account_id: "a1", kind: "expense", entry_date: "2026-11-21", amount: 240, contract_id: "k0", description: "نقل ألواح بالونيت", supplier_name: null, has_receipt: true, ai_extracted: false, cash_side: null, number: null, balance_before: null },
+    { id: "e1", account_id: "a1", kind: "topup", entry_date: "2026-11-20", amount: 1000, contract_id: null, description: "تعبئة أسبوعية", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "bank", number: "CU-2026-001", balance_before: 0 },
   ],
 };
 

@@ -65,6 +65,9 @@ export function moveHref(m: CashMove, can: { purchases: boolean; finance: boolea
       return can.finance && can.purchases ? "/reports?tab=vat" : null;
     case "petty_topup":
     case "petty_return":
+      // a custody voucher (CU-, cash sheet piece 3): its printed voucher
+      if (n && can.finance) return `/print/custody/${n}`;
+      return can.purchases ? "/purchases/petty-cash" : null;
     case "petty_expense":
       return can.purchases ? "/purchases/petty-cash" : null;
   }

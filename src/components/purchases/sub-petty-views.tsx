@@ -12,6 +12,7 @@ import { keepTime, receiptState, type ReceiptAck } from "@/lib/subcontractors/re
 import { deviceLabel } from "@/lib/device-label";
 import { AlertTriangle, Banknote, CalendarClock, Camera, Check, Copy, FileText, HardHat, Images, Link2, MoreHorizontal, Paperclip, Phone, Plus, Receipt, Send, Sparkles, Trash2, Wallet, XCircle } from "lucide-react";
 import Link from "next/link";
+import { cancelCustodyEffect } from "@/lib/finance/custody-voucher";
 import { DocNo } from "@/components/doc-no";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ProofPicker, proofBody } from "@/components/finance/proof-picker";
@@ -1817,10 +1818,12 @@ function PayDialog({ agreement: g, who, balanceDays, allPayments, overallDue, pe
 export type PettyActions = {
   createAccount: Act;
   addEntry: Act;
+  /** the owner cancels a custody voucher (cash sheet piece 3) */
+  cancel?: (i: { id: string; reason: string }) => Promise<ActionResult>;
   upload: (fd: FormData) => Promise<ActionResult<{ path: string; draft: InvoiceDraft | null; flags: InvoiceFlag[]; aiError?: string }>>;
 };
 
-export function PettyCashView({ data, actions }: { data: PettyCashData; actions?: PettyActions }) {
+export function PettyCashView({ data, actions, base = "" }: { data: PettyCashData; actions?: PettyActions; /** "/dev/preview" in the preview */ base?: string }) {
   const t = useTranslations("petty");
   const { fmt } = useFormatter();
   const [newAccount, setNewAccount] = React.useState(false);
@@ -1892,20 +1895,44 @@ export function PettyCashView({ data, actions }: { data: PettyCashData; actions?
                           {e.ai_extracted && <Sparkles className="ms-1 inline size-3.5 text-primary" aria-label={t("aiRead")} />}
                         </span>
                         <span className="text-[12px] text-muted-foreground">
+                          {/* a custody voucher's number opens its printed voucher (cash sheet piece 3) */}
+                          {e.number && (
+                            <>
+                              <Link href={`${base}/print/custody/${encodeURIComponent(e.number)}`} className="font-semibold text-foreground underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="custody-voucher-link">
+                                <DocNo>{e.number}</DocNo>
+                              </Link>
+                              {" · "}
+                            </>
+                          )}
                           {fmt.date(e.entry_date)} · {t(`kind_${e.kind}`)}
                           {e.cash_side && ` · ${t(`side_${e.kind as "topup" | "return"}_${e.cash_side}`)}`}
                           {e.contract_id && project.get(e.contract_id) && ` · ${project.get(e.contract_id)!.client}`}
                           {e.supplier_name && ` · ${e.supplier_name}`}
                         </span>
                       </span>
-                      <span className={cn("shrink-0 font-latin font-bold tabular-nums", e.kind === "topup" ? "text-success" : "")}>
-                        {e.kind === "topup" ? "+ " : "− "}
-                        {fmt.money(e.amount)}
+                      <span className="flex shrink-0 items-center gap-1">
+                        <span className={cn("font-latin font-bold tabular-nums", e.kind === "topup" ? "text-success" : "")}>
+                          {e.kind === "topup" ? "+ " : "− "}
+                          {fmt.money(e.amount)}
+                        </span>
+                        {e.number && data.canCancel && actions?.cancel && e.kind !== "expense" && (
+                          <CancelCustody entry={{ ...e, kind: e.kind, number: e.number }} holder={a.holder.split(" · ")[0]} balance={balance} written={data.written} cancel={actions.cancel} />
+                        )}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
+              {/* cancelled vouchers stay, struck, with their reason */}
+              {data.voids.filter((v) => v.account_id === a.id).map((v) => (
+                <p key={v.id} className="flex items-center justify-between gap-3 border-t border-border/60 pt-1.5 text-[13px] text-muted-foreground" data-testid="custody-void">
+                  <span className="min-w-0">
+                    <span className="line-through"><DocNo>{v.number}</DocNo> · {fmt.date(v.entry_date)} · {t(`kind_${v.kind}`)}</span>
+                    <span className="block text-[12px]">{t("cancelledLine", { reason: v.reason })}</span>
+                  </span>
+                  <span className="shrink-0 font-latin tabular-nums line-through">{fmt.money(v.amount)}</span>
+                </p>
+              ))}
             </section>
           );
         })
@@ -1940,6 +1967,58 @@ function AccountDialog({ members, onClose, save }: { members: PettyCashData["mem
   );
 }
 
+/** «إلغاء السند» (the owner, cash sheet piece 3): what the holder's custody becomes and the written balances it sits in */
+function CancelCustody({ entry, holder, balance, written, cancel }: {
+  entry: { id: string; kind: "topup" | "return"; number: string; amount: number; entry_date: string; cash_side: "bank" | "cash" | null };
+  holder: string; balance: number; written: PettyCashData["written"]; cancel: (i: { id: string; reason: string }) => Promise<ActionResult>;
+}) {
+  const t = useTranslations("petty");
+  const { fmt } = useFormatter();
+  const { run, pending } = useActionRunner();
+  const [ask, setAsk] = React.useState(false);
+  const [reason, setReason] = React.useState("");
+  const effect = cancelCustodyEffect(entry, balance, written);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon-sm" variant="ghost" aria-label={t("voucherMenu")} data-testid="custody-voucher-menu">
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className="text-danger" onSelect={() => setAsk(true)}>
+            <XCircle /> {t("cancelVoucher")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <FormDialog
+        open={ask}
+        onOpenChange={setAsk}
+        title={t("cancelTitle", { number: ltr(entry.number) })}
+        description={t("cancelBody")}
+        pending={pending}
+        danger
+        submitLabel={t("cancelConfirm")}
+        submitDisabled={reason.trim().length < 3}
+        onSubmit={() => run(() => cancel({ id: entry.id, reason: reason.trim() }), { onSuccess: () => setAsk(false) })}
+      >
+        <p className={cn("text-[13px]", effect.after < 0 && "font-semibold text-danger")} data-testid="custody-cancel-after">
+          {effect.after < 0 ? t("cancelAfterOwed", { name: holder, amount: fmt.money(-effect.after) }) : t("cancelAfter", { name: holder, amount: fmt.money(effect.after) })}
+        </p>
+        {effect.covered.map((k) => (
+          <p key={k} className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="custody-cancel-covered">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(`cancelCovered_${k}`, { day: fmt.date(written[k]!) })}
+          </p>
+        ))}
+        <Field id="cu-r" label={t("cancelReason")}>
+          <Textarea id="cu-r" value={reason} maxLength={300} rows={2} onChange={(e) => setReason(e.target.value)} data-testid="custody-cancel-reason" />
+        </Field>
+      </FormDialog>
+    </>
+  );
+}
+
 /** a custody's balance: over every project when finance reads it (public.cash_custody), else from the ledger shown */
 function custodyBalance(data: PettyCashData, account: string): number {
   return data.balances ? (data.balances[account] ?? 0) : pettyBalance(data.entries.filter((e) => e.account_id === account));
@@ -1971,6 +2050,8 @@ function EntryDialog({ account, kind, initialAmount, today, data, onClose, actio
   const { run, pending, errorText } = useActionRunner();
   const [date, setDate] = React.useState(today);
   const [amount, setAmount] = React.useState(initialAmount ? String(initialAmount) : "");
+  // the dialog's key (a custody voucher): sending it again after a lost answer finds the voucher made
+  const [key] = React.useState(() => crypto.randomUUID());
   const [description, setDescription] = React.useState("");
   const { fmt } = useFormatter();
   // what the holder has in hand (a return above it is warned, never refused — Sara)
@@ -2024,6 +2105,7 @@ function EntryDialog({ account, kind, initialAmount, today, data, onClose, actio
                 account_id: account, kind, entry_date: date, amount: num(amount), contract_id: kind === "expense" ? contract || null : null,
                 description: description || (refund ? t("kind_refund") : t(`kind_${kind}`)), supplier_name: supplier || null, attachment_path: path, ai_extracted: ai,
                 cash_side: kind === "expense" ? null : side,
+                ...(kind === "expense" ? {} : { key }),
               })),
           { onSuccess: onClose },
         )

@@ -1255,7 +1255,9 @@
     "subOrderGone": "هذا العمل ما عاد مطلوباً منك.",
     "subInvoiceFileNotAttached": "انحفظ السند، وما انرفق ملف الفاتورة. اضغط «حفظ» مرة ثانية أو أرفقه من سطر السند.",
     "supplyPhotoRequired": "أضف صورة واحدة على الأقل للبنود في الموقع قبل إرسال التوريد للعميل",
-    "supplyInstallLine": "فيه بند شكله تركيب، والعرض توريد فقط. احذفه أو عدّله ثم أصدر العرض."
+    "supplyInstallLine": "فيه بند شكله تركيب، والعرض توريد فقط. احذفه أو عدّله ثم أصدر العرض.",
+    "custodyCancelled": "هذا السند انلغى، افتح النافذة من جديد وسجّله كسند جديد",
+    "custodySentQoyod": "السند انرسل لقيود، وإلغاؤه هناك يحتاج تصحيحاً عند المحاسب. ما ينلغى من هنا."
   },
   "engine": {
     "emptyTitle": "ابدأ كتالوج التسعير",
@@ -3899,7 +3901,19 @@
     "returnOver": "المبلغ أكبر من اللي عنده. تأكد منه قبل الحفظ.",
     "dialog_refund": "تعويض {name}",
     "kind_refund": "تعويض مصروف من جيبه",
-    "holderOwed": "له {amount}، ما عنده شي يرجّعه"
+    "holderOwed": "له {amount}، ما عنده شي يرجّعه",
+    "voucherMenu": "خيارات السند",
+    "cancelVoucher": "إلغاء السند",
+    "cancelTitle": "إلغاء {number}",
+    "cancelBody": "السند ينحذف من العهدة ويبقى رقمه ملغى. اكتب السبب.",
+    "cancelReason": "سبب الإلغاء",
+    "cancelAfter": "عهدة {name} بعد الإلغاء: {amount}",
+    "cancelAfterOwed": "بعد الإلغاء يصير لـ{name} علينا {amount}",
+    "cancelCovered_bank": "رصيد البنك المكتوب يوم {day} يشمل هذا السند، وما يتغيّر.",
+    "cancelCovered_box": "رصيد الصندوق المكتوب يوم {day} يشمل هذا السند، وما يتغيّر.",
+    "cancelConfirm": "إلغاء السند",
+    "cancelledLine": "ملغى · {reason}",
+    "printVoucher": "طباعة"
   },
   "finance": {
     "weekday": "{day, select, 0 {الأحد} 1 {الاثنين} 2 {الثلاثاء} 3 {الأربعاء} 4 {الخميس} 5 {الجمعة} other {السبت}}",
@@ -6488,5 +6502,32 @@
     "cashier": "أمين الصندوق",
     "approver": "المعتمد",
     "signature": "التوقيع"
+  },
+  "custodyVoucher": {
+    "title_topup": "سند صرف عهدة",
+    "title_return": "سند استرداد عهدة",
+    "cancelled": "أُلغي في {date}: {reason}",
+    "holder": "صاحب العهدة",
+    "amount": "المبلغ",
+    "from": "من",
+    "to": "إلى",
+    "bank": "البنك",
+    "box": "الصندوق",
+    "statement": "البيان",
+    "before": "عهدته قبل السند",
+    "after": "بعده",
+    "owed": "له علينا {amount}",
+    "reimbursedAll": "المبلغ كله تعويض عمّا صرفه من جيبه.",
+    "reimbursedPart": "منه {part} تعويض عمّا صرفه من جيبه، و{rest} عهدة نقدية.",
+    "pledge_topup": "استلمتُ أنا {name} من {org} مبلغ {amount} ({words}) عهدةً نقدية، وألتزم بصرفها في أعمال المؤسسة وتسويتها بالفواتير أو إرجاع ما يتبقى منها.",
+    "pledge_return_box": "سلّمتُ أنا {name} مبلغ {amount} ({words}) من عهدتي إلى صندوق المؤسسة.",
+    "pledge_return_bank": "سلّمتُ أنا {name} مبلغ {amount} ({words}) من عهدتي إلى حساب المؤسسة البنكي.",
+    "receiver": "المستلم: صاحب العهدة",
+    "giver": "المسلِّم: صاحب العهدة",
+    "companyGave": "عن المؤسسة (سلّمه)",
+    "companyGot": "عن المؤسسة (استلمه)",
+    "approver": "المعتمد",
+    "signature": "التوقيع",
+    "voidNotValid": "سند ملغى، لا يُعتدّ به"
   }
 }

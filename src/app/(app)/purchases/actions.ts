@@ -1,4 +1,5 @@
 "use server";
+import { custodyVoucherError } from "@/lib/finance/custody-voucher";
 import { fillSupplierDetails } from "@/lib/data/supplier-details";
 import { subPayError } from "@/lib/subcontractors/pay-errors";
 import { receiptError } from "@/lib/subcontractors/receipts";
@@ -1021,17 +1022,45 @@ export async function addPettyEntry(input: unknown): Promise<ActionResult> {
       ai_extracted: z.boolean(),
       // where a top-up's cash came from / a return's went (cash sheet piece 2); none for an expense
       cash_side: z.enum(["bank", "cash"]).nullable().optional(),
+      // the dialog's key (a custody voucher, cash sheet piece 3): sending it again finds the voucher made
+      key: z.uuid().optional(),
     })
     .strict()
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  const v = { ...parsed.data, cash_side: parsed.data.kind === "expense" ? null : (parsed.data.cash_side ?? "bank") };
+  const { key, ...rest } = parsed.data;
+  const v = { ...rest, cash_side: rest.kind === "expense" ? null : (rest.cash_side ?? "bank") };
   if (v.kind !== "expense" && !can(session, "finance.manage")) return { ok: false, error: "noAccess" };
   const orgId = session.organization.id;
   if (v.attachment_path && !new RegExp(`^${orgId}/[0-9a-f-]{36}\\.(jpg|png|webp|pdf)$`).test(v.attachment_path)) return { ok: false, error: "invalid" };
   const supabase = await createClient();
-  const { error } = await supabase.from("petty_cash_entries").insert({ ...v, contract_id: v.kind === "expense" ? v.contract_id : null, organization_id: orgId });
-  if (error) return fail(error, "petty entry");
+  const clientKey = v.kind === "expense" ? null : (key ?? null);
+  const { error } = await supabase.from("petty_cash_entries").insert({ ...v, contract_id: v.kind === "expense" ? v.contract_id : null, organization_id: orgId, client_key: clientKey });
+  if (error) {
+    // the same dialog sent again after a lost answer: the voucher it made (the key is unique per organization)
+    if (error.code === "23505" && clientKey) {
+      const { data: made } = await supabase.from("petty_cash_entries").select("account_id, kind, amount, entry_date").eq("organization_id", orgId).eq("client_key", clientKey).maybeSingle();
+      if (made && made.account_id === v.account_id && made.kind === v.kind && Number(made.amount) === v.amount && made.entry_date === v.entry_date) return done();
+      return { ok: false, error: "ownerKeyChanged" };
+    }
+    const known = custodyVoucherError(error.message ?? "");
+    return known ? { ok: false, error: known } : fail(error, "petty entry");
+  }
+  return done();
+}
+
+/** Cancelling a custody voucher (the owner, with a reason — cash sheet piece 3). */
+export async function cancelCustodyVoucher(input: unknown): Promise<ActionResult> {
+  const session = await getSession();
+  if (session.role !== "owner") return { ok: false, error: "noAccess" };
+  const parsed = z.object({ id, reason: z.string().trim().min(3).max(300) }).strict().safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: { reason: "reasonShort" } };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_custody_voucher", { p_id: parsed.data.id, p_reason: parsed.data.reason });
+  if (error) {
+    const known = custodyVoucherError(error.message ?? "");
+    return known ? { ok: false, error: known } : fail(error, "cancel custody voucher");
+  }
   return done();
 }
 
