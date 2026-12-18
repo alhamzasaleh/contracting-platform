@@ -51,7 +51,7 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
             // the home page's tile (Sara): written balance, in / out after it, the movements behind the figure
             return side ? <CashTile key={k} title={t(`${k}Now`)} side={side} base={base} testId={`cash-${k}`} /> : null;
           })}
-          {data.custody && <CustodyTile custody={data.custody} />}
+          {data.custody && <CustodyTile custody={data.custody} base={base} />}
         </div>
         {(["bank", "box"] as const).map((k) =>
           data[k] ? null : (
@@ -104,7 +104,7 @@ export function CashTransfersView({ data, actions, base = "" }: { data: CashTran
         )}
       </Card>
 
-      {open && actions && <RecordDialog data={data} onClose={() => setOpen(false)} record={actions.record} />}
+      {open && actions && <RecordDialog data={data} base={base} onClose={() => setOpen(false)} record={actions.record} />}
     </div>
   );
 }
@@ -188,7 +188,7 @@ function CancelTransfer({ x, data, cancel }: { x: CashTransfer; data: CashTransf
   );
 }
 
-function RecordDialog({ data, onClose, record }: { data: CashTransfersData; onClose: () => void; record: CashTransferActions["record"] }) {
+function RecordDialog({ data, base, onClose, record }: { data: CashTransfersData; base: string; onClose: () => void; record: CashTransferActions["record"] }) {
   const t = useTranslations("cashTransfer");
   const te = useTranslations("errors");
   const { fmt } = useFormatter();
@@ -256,7 +256,14 @@ function RecordDialog({ data, onClose, record }: { data: CashTransfersData; onCl
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t(!data.box ? (direction === "to_cash" ? "boxNotWritten_to_cash" : "boxNotWritten_to_bank") : "bankNotWritten")}
         </p>
       )}
-      <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-custody-note">{t("custodyNote")}</p>
+      {/* only where it helps: a withdrawal to the box (Sara) */}
+      {direction === "to_cash" && (
+        <p className="text-[13px] text-muted-foreground" data-testid="cash-transfer-custody-note">
+          {data.pettyHref
+            ? t.rich("custodyNote", { a: (c) => <Link href={`${base}${data.pettyHref}`} className="font-semibold text-primary underline underline-offset-2">{c}</Link> })
+            : t("custodyNotePlain")}
+        </p>
+      )}
       <Field id="tr-r" label={t("reason")} error={reasonShort ? te("reasonShort") : undefined}>
         <Textarea id="tr-r" value={reason} maxLength={300} rows={2} onChange={(e) => setReason(e.target.value)} data-testid="cash-transfer-reason" />
       </Field>

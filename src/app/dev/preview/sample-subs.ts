@@ -159,15 +159,22 @@ export const SAMPLE_SUB_LIST: SubcontractorsData = {
 };
 
 export const SAMPLE_PETTY: PettyCashData = {
-  boxWritten: true,
+  // the box now = the home page's (1,850)
+  boxNow: 1850,
   userId: "u1",
   canFinance: true,
   canManage: true,
   aiEnabled: true,
   projects,
-  members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "أحمد سالم · مشرف" }],
-  accounts: [{ id: "a1", name: "عهدة المشرف أحمد", holder_id: "u2", holder: "أحمد سالم · مشرف", is_active: true }],
+  members: [{ id: "u1", name: "صالح العتيبي" }, { id: "u2", name: "أحمد سالم · مشرف" }, { id: "u3", name: "سعد الحربي · فني" }],
+  accounts: [
+    { id: "a1", name: "عهدة المشرف أحمد", holder_id: "u2", holder: "أحمد سالم · مشرف", is_active: true },
+    { id: "a2", name: "عهدة سعد", holder_id: "u3", holder: "سعد الحربي · فني", is_active: true },
+  ],
   entries: [
+    // Saad: 500 from the box, 700 spent → we owe him 200 (the home page's line)
+    { id: "e5", account_id: "a2", kind: "expense", entry_date: "2026-11-23", amount: 700, contract_id: "k0", description: "دهان ومستلزمات عاجلة", supplier_name: "محل العمران", has_receipt: true, ai_extracted: false, cash_side: null },
+    { id: "e4", account_id: "a2", kind: "topup", entry_date: "2026-11-23", amount: 500, contract_id: null, description: "تعبئة", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "cash" },
     { id: "e3", account_id: "a1", kind: "expense", entry_date: "2026-11-22", amount: 85, contract_id: "k0", description: "شريط لاصق ونايلون حماية", supplier_name: "محل العمران", has_receipt: true, ai_extracted: true, cash_side: null },
     { id: "e2", account_id: "a1", kind: "expense", entry_date: "2026-11-21", amount: 240, contract_id: "k0", description: "نقل ألواح بالونيت", supplier_name: null, has_receipt: true, ai_extracted: false, cash_side: null },
     { id: "e1", account_id: "a1", kind: "topup", entry_date: "2026-11-20", amount: 1000, contract_id: null, description: "تعبئة أسبوعية", supplier_name: null, has_receipt: false, ai_extracted: false, cash_side: "bank" },

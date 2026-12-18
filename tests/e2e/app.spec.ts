@@ -248,7 +248,7 @@ test.describe("additional works, subcontractors, petty cash (design preview)", (
     await page.goto("/dev/preview/projects/subcontractors");
     await expect(page.getByText(/الرصيد المستحق/).first()).toBeVisible();
     await page.goto("/dev/preview/purchases/petty-cash");
-    await expect(page.getByText("الرصيد")).toBeVisible();
+    await expect(page.getByText("الرصيد").first()).toBeVisible();
     await expect(page.getByText("675.00").first()).toBeVisible();
   });
 });

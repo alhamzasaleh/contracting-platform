@@ -28,28 +28,31 @@ export const SAMPLE_FINANCE: OwnerFinance = {
   cash: {
     payday: 27,
     subPayday: 4,
-    // bank + box + custody in hand (Ahmed 1,150); Saad's −200 is owed to him, not cash (cash sheet piece 2)
-    total: 28500,
+    // one story with the petty-cash page (cash sheet piece 2): Ahmed was topped up 1,000 from the bank and spent
+    // 325 → 675 in hand; Saad got 500 from the box and spent 700 → we owe him 200 (not cash).
+    // total = bank 25,500 + box 1,850 + custody 675 = 28,025
+    total: 28025,
     bank: {
-      opening: 24000, on: "2026-11-15", inflow: 12000, outflow: 10500, now: 25500, more: 0,
+      opening: 23500, on: "2026-11-15", inflow: 12000, outflow: 10000, now: 25500, more: 0,
       moves: [
-        { day: "2026-11-27", account: "bank", amount: -9000, kind: "payroll", number: "2026-11", href: "/print/payroll/2026-11" },
-        { day: "2026-11-22", account: "bank", amount: -1500, kind: "petty_topup", number: null, href: "/purchases/petty-cash" },
+        { day: "2026-11-22", account: "bank", amount: -9000, kind: "payroll", number: "2026-11", href: "/print/payroll/2026-11" },
+        { day: "2026-11-20", account: "bank", amount: -1000, kind: "petty_topup", number: null, href: "/purchases/petty-cash" },
         { day: "2026-11-20", account: "bank", amount: 12000, kind: "receipt", number: "RV-2026-004", href: "/receipt" },
       ],
     },
     box: {
-      opening: 800, on: "2026-11-15", inflow: 1500, outflow: 450, now: 1850, more: 0,
+      opening: 2800, on: "2026-11-15", inflow: 0, outflow: 950, now: 1850, more: 0,
       moves: [
-        { day: "2026-11-24", account: "cash", amount: -450, kind: "purchase", number: "PO-2026-005", href: "/purchases/detail" },
-        { day: "2026-11-22", account: "cash", amount: 1500, kind: "petty_topup", number: null, href: "/purchases/petty-cash" },
+        { day: "2026-11-23", account: "cash", amount: -500, kind: "petty_topup", number: null, href: "/purchases/petty-cash" },
+        { day: "2026-11-22", account: "cash", amount: -450, kind: "purchase", number: "PO-2026-005", href: "/purchases/detail" },
       ],
     },
     unboxed: null,
-    custody: { holders: [{ id: "pa1", name: "عهدة أحمد", balance: 1150 }, { id: "pa2", name: "عهدة سعد", balance: -200 }], held: 1150, owed: 200, split: null },
+    custody: { holders: [{ id: "a1", name: "أحمد سالم", balance: 675 }, { id: "a2", name: "سعد الحربي", balance: -200 }], held: 675, owed: 200, split: null, href: "/purchases/petty-cash" },
   },
   kpis: { outstanding: 12000, collectedMonth: 17000, dueSoon: 21000, activeProjects: 2, payroll: 28500 },
-  forecast: weeklyForecast(27350, inflows, outflows, today, 12),
+  // starts at the cash total; Saad is paid back his 200 today
+  forecast: weeklyForecast(28025, inflows, [...outflows, { date: today, amount: 200, label: "سعد الحربي", kind: "petty" }], today, 12),
   receivables: [
     { client: "شركة البناء المتقن", outstanding: 9000, paid: 12000, total: 21000 },
     { client: "فيلا الياسمين", outstanding: 3000, paid: 5000, total: 8000 },

@@ -11,7 +11,7 @@ test("the home shows the bank and the box now, and their movements open their do
   await expect(receipt).toHaveAttribute("href", "/dev/preview/receipt");
   // the update dialog starts from the balance as typed (not today's computed figure) and shows the computed one
   await page.getByRole("button", { name: "الرصيد ومواعيد الصرف" }).click();
-  await expect(page.getByLabel("رصيد البنك")).toHaveValue("24000");
+  await expect(page.getByLabel("رصيد البنك")).toHaveValue("23500");
   await expect(page.getByText(/المحسوب الحين/).first()).toContainText("25,500");
   await expect(page.getByLabel("رصيد الصندوق")).toBeVisible();
   // the linked document opens

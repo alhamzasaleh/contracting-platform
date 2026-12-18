@@ -3889,7 +3889,10 @@
     "side_topup_cash": "From the cash box",
     "side_topup_bank": "From the bank",
     "side_return_cash": "To the cash box",
-    "side_return_bank": "To the bank"
+    "side_return_bank": "To the bank",
+    "boxNowAfter": "In the cash box now {now} · after the top-up {after}",
+    "boxNowAfterReturn": "In the cash box now {now} · after the return {after}",
+    "boxNegative": "The cash box goes negative after it. Withdraw to it from the bank first, or top up from the bank."
   },
   "finance": {
     "weekday": "{day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} other {Saturday}}",
@@ -3901,16 +3904,16 @@
     "activeProjects": "Active projects",
     "attention": "{delayed} delayed · {over} over budget",
     "cashflow": "12-week cash-flow forecast",
-    "openingNow": "The forecast starts from today's balance: {amount} (bank + box)",
+    "openingNow": "The forecast starts from today's balance: {amount} (bank + cash box + custody)",
     "bankNow": "Bank now",
-    "boxNow": "Box now",
+    "boxNow": "Cash box now",
     "typedOn": "You entered {amount} at the end of {date}",
     "boxNotSet": "The cash box balance isn't entered yet. Enter it once; it then updates by itself.",
-    "boxSet": "Enter the box balance",
+    "boxSet": "Enter the cash box balance",
     "showMoves": "Movements since ({n})",
     "hideMoves": "Hide movements",
     "moreMoves": "and {n} older movements",
-    "boxBalance": "Box balance",
+    "boxBalance": "Cash box balance (office cash, without custody)",
     "boxHint": "Count the office cash box only, without staff custody.",
     "endOfDay": "The balance at the end of that day. Everything recorded after it is added or taken off by itself.",
     "move_receipt": "Receipt {number}",
@@ -3947,7 +3950,7 @@
     "out_subcontractors": "Balances due to subcontractors",
     "out_purchase": "Purchase awaiting approval {label}",
     "out_supplier_unpaid": "Unpaid supplier invoice {label}",
-    "out_petty": "Reimburse negative petty cash",
+    "out_petty": "Reimburse {label} (spent from own pocket)",
     "approvals": "Approvals",
     "noApprovals": "Nothing is waiting for you",
     "ap_quote_margin": "Margin below minimum",
@@ -4094,9 +4097,12 @@
     "move_owner": "Owner movement {number}",
     "move_transfer": "Internal transfer {number}",
     "custodyNow": "Staff custody now",
-    "custodyOwed": "We owe {names} {amount}, spent from their own pocket",
-    "custodySplit": "We separated custody of {amount} that was inside the last cash box figure you entered.",
-    "custodyShow": "{n, plural, one {Held by one person} other {Held by # people}}"
+    "custodyShow": "Show staff ({n})",
+    "custodyOwedOne": "We owe <b>{name}</b> {amount}, spent from their own pocket",
+    "custodyHide": "Hide",
+    "custodyHas": "Owed {amount}",
+    "custodyPage": "Petty-cash page",
+    "boxSplit": "− {amount} staff custody separated from it"
   },
   "payroll": {
     "expiringTitle": "Documents expiring soon",
@@ -4438,7 +4444,8 @@
     "heldSep": ", ",
     "heldHint": "Kept in the queue and not sent to Qoyod until their entry is confirmed with the accountant. None is entered by hand.",
     "heldOwner": "{n, plural, one {# owner's account movement} other {# owner's account movements}}",
-    "heldTransfers": "{n, plural, one {# bank–cash box transfer} other {# bank–cash box transfers}}"
+    "heldTransfers": "{n, plural, one {# bank–cash box transfer} other {# bank–cash box transfers}}",
+    "skipped_box_side": "Nothing to record: a top-up or return between the cash box and a custody, both in the same cash account."
   },
   "receipt": {
     "project": "Project",
@@ -6446,7 +6453,7 @@
     "reason": "Reason",
     "reference": "Bank reference",
     "optional": "Optional",
-    "custodyNote": "To top up custody: withdraw to the box here, then top it up «from the cash box» on the petty-cash page. If the cash goes from the bank straight to the staff member, record it on the petty-cash page only.",
+    "custodyNote": "For custody: withdraw to the cash box, then top it up from the <a>petty-cash page</a>.",
     "bankNotWritten": "No bank balance entered yet, so the transfer isn't in the bank balance until you enter it.",
     "covered_both": "This date is inside the balances entered for {day}, so the voucher changes neither balance.",
     "cancelCovered": "The voucher is inside the entered balances, so cancelling it changes neither balance.",
@@ -6456,7 +6463,8 @@
     "boxNotWritten_to_bank": "No cash box balance entered yet, so what leaves the box isn't taken off the cash total; the total rises until you enter the box balance.",
     "totalsYear": "Totals {year}:",
     "totalOut": "Bank → box {amount}",
-    "totalIn": "Box → bank {amount}"
+    "totalIn": "Box → bank {amount}",
+    "custodyNotePlain": "For custody: withdraw to the cash box, then top it up from the petty-cash page."
   },
   "cashTransferVoucher": {
     "title_to_cash": "Cash withdrawal voucher, bank to cash box",

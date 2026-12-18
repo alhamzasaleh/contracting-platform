@@ -3,10 +3,15 @@
 --   expense. Entries before this piece were all from the bank (that was their meaning); an older screen sending none
 --   still means the bank.
 -- * The box is the office's cash only: a top-up / return moves its own side; an expense moves no bank / box.
--- * Nobody's written figure changes: finance_settings.box_custody = the custody counted inside the last box figure
---   (the signed ledger up to its day); the box opens at box_balance − box_custody until a new box figure is written.
--- * Qoyod: custody stays in the cash account there, so a move between the box and a custody sends nothing; from / to
---   the bank its pct: journal as before.
+-- * Nobody's written figure changes: while the box figure is one written before the split
+--   (finance_settings.box_has_custody), the custody counted inside it — each holder's positive balance up to its
+--   day, worked out from the ledger every time (an entry dated back is counted; Munira) — is kept apart from it;
+--   a holder negative that day was never in the count (owed to him). A new box figure clears the flag.
+-- * public.cash_custody(org): each holder's balance (finance.view, every project — money of a project the viewer
+--   can't see still counts, like cash_movements).
+-- * Qoyod: unchanged here. A move between the box and a custody still queues its pct: job (so the petty-cash
+--   reconciliation counts exactly as before); the worker posts nothing for it (`skipped:box_side`) — the box and
+--   the custodies share the cash account there until the accountant decides.
 
 alter table public.petty_cash_entries add column cash_side text check (cash_side in ('bank', 'cash'));
 update public.petty_cash_entries set cash_side = 'bank' where kind in ('topup', 'return') and cash_side is null;
@@ -29,8 +34,8 @@ revoke all on function private.petty_cash_side_default() from public;
 create trigger petty_cash_entries_a_side before insert on public.petty_cash_entries
   for each row execute function private.petty_cash_side_default();
 
--- the custody inside the last written box figure ------------------------------------------------------
-alter table public.finance_settings add column box_custody numeric(14, 2);
+-- the box figure written before the split still holds the custody of its day ---------------------------
+alter table public.finance_settings add column box_has_custody boolean not null default false;
 
 create or replace function private.guard_box_custody()
 returns trigger
@@ -41,9 +46,9 @@ as $$
 begin
   -- a new box figure is a fresh count of the office's cash: nothing of custody is inside it any more
   if tg_op = 'UPDATE' and (new.box_balance is distinct from old.box_balance or new.box_balance_on is distinct from old.box_balance_on) then
-    new.box_custody := null;
+    new.box_has_custody := false;
   elsif current_user in ('authenticated', 'anon') then
-    new.box_custody := case when tg_op = 'UPDATE' then old.box_custody end;
+    new.box_has_custody := case when tg_op = 'UPDATE' then old.box_has_custody else false end;
   end if;
   return new;
 end;
@@ -52,21 +57,40 @@ revoke all on function private.guard_box_custody() from public;
 create trigger finance_settings_box_custody before insert or update on public.finance_settings
   for each row execute function private.guard_box_custody();
 
-create or replace function private.custody_split_backfill()
-returns void
-language sql
+update public.finance_settings set box_has_custody = true where box_balance_on is not null;
+
+-- each holder's custody (finance.view; every project, as cash_movements) --------------------------------
+create or replace function public.cash_custody(p_org uuid)
+returns table (account_id uuid, name text, holder text, balance numeric, at_box numeric)
+language plpgsql
+stable
 security definer
 set search_path = ''
 as $$
-  update public.finance_settings f
-     set box_custody = (
-       select coalesce(sum(case when e.kind = 'topup' then e.amount else -e.amount end), 0)
-         from public.petty_cash_entries e
-        where e.organization_id = f.organization_id and e.entry_date <= f.box_balance_on)
-   where f.box_balance_on is not null;
+declare
+  v_box date;
+begin
+  if not private.has_permission(p_org, 'finance.view') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select case when f.box_has_custody then f.box_balance_on end into v_box from public.finance_settings f where f.organization_id = p_org;
+  return query
+    select a.id, a.name,
+           -- the person, not the account (Sara): his profile name, else the account's
+           coalesce(nullif(btrim(p.full_name), ''), a.name),
+           coalesce(sum(case when e.kind = 'topup' then e.amount else -e.amount end), 0)::numeric,
+           -- inside the box figure written before the split: his balance up to its day, when positive
+           case when v_box is null then null::numeric
+                else greatest(coalesce(sum(case when e.entry_date <= v_box then (case when e.kind = 'topup' then e.amount else -e.amount end) end), 0), 0)::numeric end
+      from public.petty_cash_accounts a
+      left join public.profiles p on p.id = a.holder_id
+      left join public.petty_cash_entries e on e.account_id = a.id
+     where a.organization_id = p_org
+     group by a.id, a.name, p.full_name;
+end;
 $$;
-revoke all on function private.custody_split_backfill() from public;
-select private.custody_split_backfill();
+revoke all on function public.cash_custody(uuid) from public, anon;
+grant execute on function public.cash_custody(uuid) to authenticated;
 
 -- every amount recorded after a day, with its account ----------------------------------------------------
 create or replace function public.cash_movements(p_org uuid, p_since date)
@@ -154,39 +178,3 @@ begin
   where v.organization_id = p_org and v.recovered > 0 and v.recovered_on > p_since;
 end;
 $$;
-
--- Qoyod: a move between the box and a custody stays inside the cash account there ------------------------
-create or replace function private.qoyod_on_petty_cash()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if new.kind = 'expense' then
-    perform private.qoyod_enqueue(new.organization_id, 'bill', 'petty_cash', new.id, 'pc:' || new.id);
-    perform private.qoyod_enqueue(new.organization_id, 'bill_payment', 'petty_cash', new.id, 'pcp:' || new.id, new.amount);
-  elsif new.cash_side = 'bank' then
-    perform private.qoyod_enqueue(new.organization_id, 'transfer', 'petty_cash', new.id, 'pct:' || new.id, new.amount);
-  end if;
-  return null;
-end;
-$$;
-revoke all on function private.qoyod_on_petty_cash() from public;
-
-create or replace function private.qoyod_enqueue_petty(p_org uuid, p_from date)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform private.qoyod_enqueue(e.organization_id, 'bill', 'petty_cash', e.id, 'pc:' || e.id)
-  from public.petty_cash_entries e where e.organization_id = p_org and e.kind = 'expense' and (p_from is null or e.entry_date >= p_from);
-  perform private.qoyod_enqueue(e.organization_id, 'bill_payment', 'petty_cash', e.id, 'pcp:' || e.id, e.amount)
-  from public.petty_cash_entries e where e.organization_id = p_org and e.kind = 'expense' and (p_from is null or e.entry_date >= p_from);
-  perform private.qoyod_enqueue(e.organization_id, 'transfer', 'petty_cash', e.id, 'pct:' || e.id, e.amount)
-  from public.petty_cash_entries e where e.organization_id = p_org and e.kind in ('topup', 'return') and e.cash_side = 'bank' and (p_from is null or e.entry_date >= p_from);
-end;
-$$;
-revoke all on function private.qoyod_enqueue_petty(uuid, date) from public;

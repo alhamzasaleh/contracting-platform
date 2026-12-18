@@ -227,7 +227,7 @@ function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEd
           )}
         </div>
       )}
-      {f.cash.custody && (f.cash.custody.holders.length > 0 || f.cash.custody.split) && <CustodyTile custody={f.cash.custody} />}
+      {f.cash.custody && (f.cash.custody.holders.length > 0 || f.cash.custody.split) && <CustodyTile custody={f.cash.custody} base={base} />}
     </div>
   );
 }
@@ -237,34 +237,49 @@ function CashBalances({ f, base, onEdit }: { f: OwnerFinance; base: string; onEd
  * total), who fronted money from his own pocket (owed to him, never cash), and the custody taken out of the last box
  * figure when the split came in.
  */
-export function CustodyTile({ custody }: { custody: NonNullable<OwnerFinance["cash"]["custody"]> }) {
+export function CustodyTile({ custody, base }: { custody: NonNullable<OwnerFinance["cash"]["custody"]>; base: string }) {
   const t = useTranslations("finance");
   const { fmt } = useFormatter();
   const [open, setOpen] = React.useState(false);
-  const sep = useListSep();
-  const held = custody.holders.filter((h) => h.balance > 0);
   const owed = custody.holders.filter((h) => h.balance < 0);
+  const href = custody.href ? `${base}${custody.href}` : null;
   return (
     <div className="col-span-full grid content-start gap-1 rounded-xl bg-surface-sunken/60 p-3 text-[13px]" data-testid="cash-custody">
       <p className="font-bold">{t("custodyNow")}</p>
       <p className="num text-[20px] font-extrabold">{fmt.money(custody.held)}</p>
-      {owed.length > 0 && (
-        <p className="font-semibold text-danger" data-testid="custody-owed">
-          {t("custodyOwed", { names: owed.map((h) => h.name).join(sep), amount: fmt.money(custody.owed) })}
+      {/* one line per person, named (Sara): «علينا لسعد 200، صرفها من جيبه» */}
+      {owed.map((h) => (
+        <p key={h.id} className="font-semibold text-danger" data-testid="custody-owed">
+          {t.rich("custodyOwedOne", { name: h.name, amount: fmt.money(-h.balance), b: (c) => <bdi>{c}</bdi> })}
         </p>
-      )}
-      {custody.split && <p className="text-muted-foreground" data-testid="custody-split">{t("custodySplit", { amount: fmt.money(custody.split) })}</p>}
-      {held.length > 0 && (
-        <button type="button" className="justify-self-start text-[12px] font-semibold text-primary hover:underline pointer-coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? t("hideMoves") : t("custodyShow", { n: held.length })}
-        </button>
-      )}
+      ))}
+      <div className="flex flex-wrap items-center gap-x-4">
+        {custody.holders.length > 0 && (
+          <button type="button" className="text-[12px] font-semibold text-primary hover:underline pointer-coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="custody-toggle">
+            {open ? t("custodyHide") : t("custodyShow", { n: custody.holders.length })}
+          </button>
+        )}
+        {href && (
+          <Link href={href} className="text-[12px] font-semibold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+            {t("custodyPage")}
+          </Link>
+        )}
+      </div>
       {open && (
-        <ul className="mt-1 grid gap-1 border-t border-border pt-2">
+        <ul className="mt-1 grid max-w-md gap-1 border-t border-border pt-2">
           {custody.holders.map((h) => (
             <li key={h.id} className="flex justify-between gap-2">
-              <span className="min-w-0">{h.name}</span>
-              <span className={cn("num shrink-0 tabular-nums", h.balance < 0 && "text-danger")}>{fmt.money(h.balance)}</span>
+              <span className="min-w-0">
+                {href ? (
+                  <Link href={href} className="hover:text-primary hover:underline">
+                    <bdi>{h.name}</bdi>
+                  </Link>
+                ) : (
+                  <bdi>{h.name}</bdi>
+                )}
+              </span>
+              {/* owed to him: said in words, not a red minus (Sara) */}
+              <span className="num shrink-0 tabular-nums">{h.balance < 0 ? t("custodyHas", { amount: fmt.money(-h.balance) }) : fmt.money(h.balance)}</span>
             </li>
           ))}
         </ul>
@@ -284,6 +299,7 @@ export function CashTile({ title, side, base, testId }: { title: string; side: O
       <p className={cn("num text-[20px] font-extrabold", side.now < 0 && "text-danger")}>{fmt.money(side.now)}</p>
       <p className="text-muted-foreground">
         {t("typedOn", { amount: fmt.money(side.opening), date: fmt.date(side.on) })}
+
         {/* a side with nothing in it isn't said (Sara: «+ 0.00») */}
         {count > 0 && side.inflow > 0.005 && (
           <>
@@ -298,6 +314,12 @@ export function CashTile({ title, side, base, testId }: { title: string; side: O
           </>
         )}
       </p>
+      {/* the box written before the split: the custody taken out of that figure, on its own line (Sara) */}
+      {side.split ? (
+        <p className="text-muted-foreground" data-testid="box-split">
+          {t("boxSplit", { amount: fmt.money(side.split) })}
+        </p>
+      ) : null}
       {count > 0 && (
         <button type="button" className="justify-self-start text-[12px] font-semibold text-primary hover:underline pointer-coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? t("hideMoves") : t("showMoves", { n: count })}

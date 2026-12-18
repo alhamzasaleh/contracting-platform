@@ -32,6 +32,7 @@ export const SAMPLE_CASH: CashTransfersData = {
     ["2026-12-03", 5000, "transfer", "TR-2026-001", TR1],
   ]),
   custody: null,
+  pettyHref: "/purchases/petty-cash",
   canRecord: true,
   canCancel: true,
   canWriteBalance: true,
@@ -41,7 +42,7 @@ export const SAMPLE_CASH: CashTransfersData = {
 export const SAMPLE_CASH_MORE: CashTransfersData = {
   ...SAMPLE_CASH,
   // staff custody apart from the box (cash sheet piece 2): Ahmed has 1,150 in hand, Saad fronted 200
-  custody: { holders: [{ id: "pa1", name: "عهدة أحمد", balance: 1150 }, { id: "pa2", name: "عهدة سعد", balance: -200 }], held: 1150, owed: 200, split: null },
+  custody: { holders: [{ id: "a1", name: "أحمد سالم", balance: 1150 }, { id: "a2", name: "سعد الحربي", balance: -200 }], held: 1150, owed: 200, split: null, href: "/purchases/petty-cash" },
   transfers: [
     tr("TR-2026-003", "to_cash", 1500, "2026-12-16", "سحب لمصاريف الأسبوع", { status: "cancelled", cancel_reason: "انسجّل مرتين", cancelled_at: "2026-12-17T08:00:00Z" }),
     tr("TR-2026-002", "to_bank", 4000, "2026-12-14", "إيداع نقد استلمناه من عميل", { reference: "DEP-88123" }),
@@ -63,3 +64,15 @@ export const SAMPLE_CASH_EMPTY: CashTransfersData = { ...SAMPLE_CASH, transfers:
 
 /** a bank balance written, the box never (Munira: what enters the box isn't in the cash total yet) */
 export const SAMPLE_CASH_NO_BOX: CashTransfersData = { ...SAMPLE_CASH, box: null };
+
+/**
+ * Example B (cash sheet piece 2): the box figure 4,200 was written before the split, with Ahmed's 1,200 of custody
+ * counted in it → the box shows 4,200 written, − 1,200 separated, = 3,000; Ahmed has 1,600 in hand now.
+ */
+export const SAMPLE_CASH_SPLIT: CashTransfersData = {
+  ...SAMPLE_CASH,
+  transfers: [],
+  bank: side("bank", 80000, [["2026-12-06", -1000, "petty_topup", null, "/purchases/petty-cash"]]),
+  box: { ...side("cash", 4200, []), now: 3000, split: 1200 },
+  custody: { holders: [{ id: "a1", name: "أحمد سالم", balance: 1600 }], held: 1600, owed: 0, split: 1200, href: "/purchases/petty-cash" },
+};

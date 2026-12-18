@@ -1931,6 +1931,26 @@ function AccountDialog({ members, onClose, save }: { members: PettyCashData["mem
   );
 }
 
+/** what is in the box now and after this top-up / return (cash sheet piece 2, Sara) — warns when it goes negative */
+function BoxAfter({ now, amount, kind }: { now: number; amount: number; kind: "topup" | "return" }) {
+  const t = useTranslations("petty");
+  const { fmt } = useFormatter();
+  const value = Number.isFinite(amount) && amount > 0 ? amount : 0;
+  const after = Math.round((kind === "topup" ? now - value : now + value) * 100) / 100;
+  return (
+    <>
+      <p className="text-[13px] text-muted-foreground" data-testid="petty-box-after">
+        {t(kind === "topup" ? "boxNowAfter" : "boxNowAfterReturn", { now: fmt.money(now), after: fmt.money(after) })}
+      </p>
+      {after < -0.005 && (
+        <p className="flex gap-2 rounded-2xl bg-warning-soft px-4 py-2 text-[13px]" data-testid="petty-box-negative">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t("boxNegative")}
+        </p>
+      )}
+    </>
+  );
+}
+
 function EntryDialog({ account, kind, today, data, onClose, actions }: { account: string; kind: "topup" | "expense" | "return"; today: string; data: PettyCashData; onClose: () => void; actions?: PettyActions }) {
   const sep = useListSep();
   const t = useTranslations("petty");
@@ -1943,7 +1963,7 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
   const [path, setPath] = React.useState<string | null>(null);
   const [ai, setAi] = React.useState(false);
   // a top-up / return: the box by default once its balance is written, else the bank (cash sheet piece 2)
-  const [side, setSide] = React.useState<"cash" | "bank">(data.boxWritten ? "cash" : "bank");
+  const [side, setSide] = React.useState<"cash" | "bank">(data.boxNow != null ? "cash" : "bank");
   const [reading, setReading] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const camera = React.useRef<HTMLInputElement>(null);
@@ -1990,12 +2010,17 @@ function EntryDialog({ account, kind, today, data, onClose, actions }: { account
       }
     >
       {kind !== "expense" && (
-        <Segmented
-          name={t(`side_${kind}`)}
-          value={side}
-          onChange={setSide}
-          options={(["cash", "bank"] as const).map((k) => ({ value: k, label: t(`side_${kind}_${k}`) }))}
-        />
+        <div className="grid gap-1.5">
+          {/* a visible label (Sara): where the cash came from / went to */}
+          <p className="text-[13px] font-semibold">{t(`side_${kind}`)}</p>
+          <Segmented
+            name={t(`side_${kind}`)}
+            value={side}
+            onChange={setSide}
+            options={(["cash", "bank"] as const).map((k) => ({ value: k, label: t(`side_${kind}_${k}`) }))}
+          />
+          {side === "cash" && data.boxNow != null && <BoxAfter now={data.boxNow} amount={num(amount)} kind={kind} />}
+        </div>
       )}
       {kind === "expense" && (
         <div className="grid gap-2">

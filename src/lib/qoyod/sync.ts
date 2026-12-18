@@ -457,9 +457,12 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
         if (!id) throw new QoyodError(500, "no id returned");
         return id;
       }
-      const { data: e } = await ctx.admin.from("petty_cash_entries").select("id, kind, entry_date, amount, account_id").eq("id", job.entity_id).single();
+      const { data: e } = await ctx.admin.from("petty_cash_entries").select("id, kind, entry_date, amount, account_id, cash_side").eq("id", job.entity_id).single();
       const entry = need(e, "petty_cash");
       if (entry.kind === "expense") throw new Blocked("unsupported");
+      // a move between the box and a custody (cash sheet piece 2): both live in the cash account there — nothing to
+      // post; the job stays so the petty-cash reconciliation counts it as before
+      if (entry.cash_side === "cash") return { skipped: "box_side" };
       const bankAccountId = need(s.receive_account_id, "receive_account");
       // routed "bank" when queued (no cash account then): petty cash lived in the bank account, nothing to move
       const plan = pettyPlan(job.route, s, job.cash_account_id);
