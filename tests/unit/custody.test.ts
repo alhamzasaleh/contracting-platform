@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashWithCustody, custodyOf, type CashMove } from "@/lib/finance/cash";
+import { cashWithCustody, custodyOf, custodyOutflows, type CashMove } from "@/lib/finance/cash";
 
 /* Cash sheet piece 2 (Abdulaziz, criteria 9–11): custody per holder (public.cash_custody's rows), apart from the box. */
 describe("custodyOf", () => {
@@ -46,5 +46,20 @@ describe("cashWithCustody", () => {
   it("without custody it is the plain position", () => {
     const p = cashWithCustody(typed(3000), [], null);
     expect(p.total).toBe(83000);
+  });
+});
+
+describe("custodyOutflows (Munira, round 2)", () => {
+  it("each person owed is paid back today, by name; what is held isn't an outflow", () => {
+    const c = custodyOf([
+      { account_id: "a", name: "أ", holder: "أحمد", balance: 675, at_box: null },
+      { account_id: "s", name: "س", holder: "سعد", balance: -200, at_box: null },
+      { account_id: "f", name: "ف", holder: "فهد", balance: -50.5, at_box: null },
+    ]);
+    expect(custodyOutflows(c, "2026-12-18")).toEqual([
+      { date: "2026-12-18", amount: 50.5, label: "فهد", kind: "petty" },
+      { date: "2026-12-18", amount: 200, label: "سعد", kind: "petty" },
+    ]);
+    expect(custodyOutflows(null, "2026-12-18")).toEqual([]);
   });
 });

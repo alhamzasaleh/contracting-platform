@@ -14,7 +14,7 @@ import { addendumPaid, paymentLate, supplierOwed, ageing, cashStatutoryItems, ex
 import type { QuoteService } from "@/lib/pricing";
 import { costStatus } from "@/lib/purchases";
 import { addDays } from "@/lib/schedule";
-import { cashWithCustody, custodyOf, moveHref, type CashMove, type CashSide, type Custody, type CustodyRow } from "@/lib/finance/cash";
+import { cashWithCustody, custodyOf, custodyOutflows, moveHref, type CashMove, type CashSide, type Custody, type CustodyRow } from "@/lib/finance/cash";
 import { once, rows as rowsOf } from "@/lib/data/query";
 import { createClient } from "@/lib/supabase/server";
 import { ltr } from "@/lib/utils";
@@ -369,7 +369,7 @@ export async function loadOwnerFinance(session: SessionContext, today: string): 
   // back now (criterion 10); what holders have in hand is cash, part of the total
   const custody = await custodyP;
   // one line per person, named (Sara): «تعويض سعد (صرف من جيبه)»
-  for (const h of custody?.holders ?? []) if (h.balance < -0.005) outflows.push({ date: today, amount: -h.balance, label: h.name, kind: "petty" });
+  outflows.push(...custodyOutflows(custody, today));
   // a due reward is paid now; an expected one when its contract's last payment comes in (it becomes due then)
   // what is left of each reward (a measurement may have raised one already paid in part)
   const left = (k: { amount: number; paid_amount?: number | null }) => Math.max(0, r2(n(k.amount) - n(k.paid_amount)));

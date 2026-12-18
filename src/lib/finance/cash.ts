@@ -93,6 +93,11 @@ export function custodyOf(rows: readonly CustodyRow[]): Custody {
   };
 }
 
+/** who fronted money from his own pocket is paid back today, one line per person (cash sheet piece 2, Sara) */
+export function custodyOutflows(custody: Custody | null, today: string): { date: string; amount: number; label: string; kind: "petty" }[] {
+  return (custody?.holders ?? []).filter((h) => h.balance < -0.005).map((h) => ({ date: today, amount: r2(-h.balance), label: h.name, kind: "petty" as const }));
+}
+
 /**
  * Bank, box and custody together: the box opens at its written figure less the custody inside it (`split`), the
  * total = bank + box + custody in hand. One rule for the home page, the cash tab and the petty-cash dialog.

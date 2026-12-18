@@ -6,7 +6,7 @@ import { qoyodAutoSetup } from "./setup";
 import { effectiveVatPercent } from "@/lib/costing";
 import { arabicInvoiceTexts, invoiceLine } from "@/lib/invoices";
 import ar from "../../../messages/ar.json";
-import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, billJobBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subBillDate, subPaymentDate, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
+import { approveSimpleBillBody, autoSetupDue, autoSetupNext, billPaymentRef, customerBody, documentStatus, invoiceBody, invoicePaymentBody, invoiceRef, receiptAccount, receiptsForJob, paymentRef, paymentStep, findJournalEntry, payrollJournalBody, payrollTag, PETTY_VENDOR, pettyBillRef, pettyOpeningBody, pettyOpeningTag, pettyEntryPlan, pettyPlan, pettyReconcileAccounts, pettyTag, pettyTransferBody, billJobBody, simpleBillPaymentBody, commissionBillRef, commissionExpenseAccount, subcontractExpenseAccount, subBillDate, subPaymentDate, subcontractorBill, subcontractorBillRef, vendorBody, waitsForApproved, allocationExists, creditAllocationBody, creditNoteBody } from "./payloads";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Ctx = { admin: Admin; key: string; s: QoyodSettingsRow };
@@ -459,13 +459,13 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
       }
       const { data: e } = await ctx.admin.from("petty_cash_entries").select("id, kind, entry_date, amount, account_id, cash_side").eq("id", job.entity_id).single();
       const entry = need(e, "petty_cash");
-      if (entry.kind === "expense") throw new Blocked("unsupported");
-      // a move between the box and a custody (cash sheet piece 2): both live in the cash account there — nothing to
-      // post; the job stays so the petty-cash reconciliation counts it as before
-      if (entry.cash_side === "cash") return { skipped: "box_side" };
+      // an expense is no transfer; a move between the box and a custody (cash sheet piece 2) posts nothing — the job
+      // stays so the petty-cash reconciliation counts it as before; routed "bank" when queued (no cash account
+      // then): petty cash lived in the bank account, nothing to move
+      const plan = pettyEntryPlan(entry, job.route, s, job.cash_account_id);
+      if ("blocked" in plan) throw new Blocked(plan.blocked);
+      if ("skipped" in plan) return plan;
       const bankAccountId = need(s.receive_account_id, "receive_account");
-      // routed "bank" when queued (no cash account then): petty cash lived in the bank account, nothing to move
-      const plan = pettyPlan(job.route, s, job.cash_account_id);
       if ("wait" in plan) throw new Deferred(`waiting:${plan.wait}`);
       if (plan.post === "bank") return { skipped: "same_account" };
       const cashAccountId = plan.cashAccountId;
@@ -473,7 +473,7 @@ async function runJob(ctx: Ctx, job: QoyodJobRow): Promise<number | { skipped: s
       const tag = pettyTag(entry.id);
       const hit = await journalEntry(ctx, tag);
       if (hit) return hit;
-      const body = pettyTransferBody({ entryId: entry.id, kind: entry.kind, date: entry.entry_date, amount: Number(job.amount ?? entry.amount), holder: acc?.name ?? "", bankAccountId, cashAccountId });
+      const body = pettyTransferBody({ entryId: entry.id, kind: entry.kind as "topup" | "return", date: entry.entry_date, amount: Number(job.amount ?? entry.amount), holder: acc?.name ?? "", bankAccountId, cashAccountId });
       const created = await qoyod<{ id?: number; journal_entry?: { id?: number } }>(ctx.key, "POST", "/journal_entries", body);
       const id = Number(created.id ?? created.journal_entry?.id);
       if (!id) throw new QoyodError(500, "no id returned");

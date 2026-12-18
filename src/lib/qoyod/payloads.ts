@@ -344,6 +344,22 @@ export function pettyPlan(
 }
 
 /**
+ * A petty-cash top-up / return job (cash sheet piece 2, criterion 15): a move between the box and a custody posts
+ * nothing (both live in the cash account there; the job stays so the reconciliation counts it); one from / to the
+ * bank (or an older entry without a side) follows `pettyPlan`. An expense is never a transfer.
+ */
+export function pettyEntryPlan(
+  entry: { kind: "topup" | "return" | "expense"; cash_side: "bank" | "cash" | null },
+  route: "bank" | "cash" | null,
+  s: { receive_account_id: number | null; cash_account_id: number | null },
+  jobCashAccountId: number | null = null,
+): ReturnType<typeof pettyPlan> | { skipped: "box_side" } | { blocked: "unsupported" } {
+  if (entry.kind === "expense") return { blocked: "unsupported" };
+  if (entry.cash_side === "cash") return { skipped: "box_side" };
+  return pettyPlan(route, s, jobCashAccountId);
+}
+
+/**
  * A journal entry we posted earlier, found again by the tag in its description (journal entries
  * have no reference). A failed lookup throws (the job retries later) — posting without knowing
  * could create a duplicate.
